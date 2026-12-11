@@ -85,6 +85,13 @@ def inside(path, root):
         return False
 
 
+def edit_path(p, workdir):
+    """An edit reported by the agent as an absolute path: expand ~, anchor
+    relative paths at the relay's workdir, resolve symlinks and ..."""
+    q = Path(os.path.expanduser(str(p)))
+    return (q if q.is_absolute() else workdir / q).resolve()
+
+
 def adapter(cfg):
     name = cfg["adapter"]
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -102,19 +109,33 @@ def active_state():
 
 def remember_prompt(prompt, session=None):
     text = prompt.strip()
+    marker = False
     if text.startswith("/baton"):
         text = text[len("/baton"):].strip()
         if text.split(" ", 1)[0] in ("start", "end", "status", "auto", "say"):
             return
-    if not text:
+        marker = not text  # a bare /baton: remember which session asked for the relay
+    if not text and not marker:
         return
+    item = {"time": dt.datetime.now().isoformat(timespec="seconds"), "session": session}
+    if marker:
+        item["baton"] = True
+    else:
+        item["prompt"] = text
     h = load_json(HISTORY, []) or []
-    h.append({"time": dt.datetime.now().isoformat(timespec="seconds"), "session": session, "prompt": text})
+    h.append(item)
     save_json(HISTORY, h[-10:])
 
 
 def latest_request():
-    for item in reversed(load_json(HISTORY, []) or []):
+    """The user's latest real request. If the newest history entry is a bare
+    /baton, only that session's requests count, so a second open window cannot
+    hand its message (and its session) to the relay."""
+    h = load_json(HISTORY, []) or []
+    owner = h[-1].get("session") if h and h[-1].get("baton") else None
+    for item in reversed(h):
+        if item.get("baton") or (owner is not None and item.get("session") != owner):
+            continue
         p = (item.get("prompt") or "").strip()
         if p and not OPTION_PICK.match(p) and not p.startswith("/"):
             return p, item.get("session")
@@ -133,7 +154,7 @@ def turn(text, state, cfg):
     result = ad.run(text, state.get("session_id"), workdir, state.get("auto", "low"),
                     expand(cfg["agent_prompt"]), cfg["timeout"])
     protected = [expand(p) for p in cfg["protected"]]
-    bad = [p for p in result["edits"] if any(inside(Path(p), q) or Path(p) == q for q in protected)]
+    bad = [p for p in result["edits"] if any(inside(edit_path(p, workdir), q) for q in protected)]
     entry = {
         "time": dt.datetime.now().isoformat(timespec="seconds"),
         "adapter": cfg["adapter"], "model": result.get("model"), "auto": state.get("auto", "low"),
@@ -159,6 +180,8 @@ def render(res, state, workdir):
               f" · 权限 {state.get('auto', 'low')} · 改动文件 {len(res['edits'])} 个"]
     if res.get("note"):
         lines.append(f"换模型: {res['note']}")
+    if res.get("warn"):
+        lines.append(f"提示：{res['warn']}")
     for p in res["edits"][:50]:
         lines.append(f"  改动: {str(p).replace(str(workdir) + '/', '')}")
     if state.get("auto") == "medium":
@@ -179,6 +202,8 @@ def do_start(text, cfg, owner=None, auto=None, force=False):
     if res["ok"] and res.get("session_id"):
         state.update(session_id=res["session_id"], started=dt.datetime.now().isoformat(timespec="seconds"), turns=1)
         save_json(STATE, state)
+    elif res["ok"]:
+        res["warn"] = "接力没开起来：后台没返回会话号，后续消息不会转发。"
     return res, state
 
 

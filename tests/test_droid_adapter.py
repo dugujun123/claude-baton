@@ -230,3 +230,20 @@ def test_without_api_key_cmd_env_is_inherited(fake, monkeypatch):
     monkeypatch.setenv("FACTORY_API_KEY", "dummy-from-env")
     run(droid.Adapter({}))
     assert fake.calls[0]["env"]["FACTORY_API_KEY"] == "dummy-from-env"
+
+
+@pytest.mark.parametrize("error", ["HTTP 429", "status 429", "Error: status code 429", "429 Too Many Requests"])
+def test_fallback_on_http_429(fake, error):
+    fake.respond(stdout=ev(type="error", message=error))
+    fake.respond(stdout=completion())
+    res = run(droid.Adapter({"model": "m1", "fallback_model": "m2"}))
+    assert [c["cmd"][3] for c in fake.calls] == ["m1", "m2"]
+    assert res["ok"] is True
+
+
+@pytest.mark.parametrize("error", ["SyntaxError at line 429", "processed 1429 files, then crashed"])
+def test_unrelated_429_does_not_fall_back(fake, error):
+    fake.respond(stdout=ev(type="error", message=error))
+    res = run(droid.Adapter({"model": "m1", "fallback_model": "m2"}))
+    assert len(fake.calls) == 1
+    assert res["ok"] is False

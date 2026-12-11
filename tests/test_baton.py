@@ -1,5 +1,6 @@
 """Characterization tests for scripts/baton.py: they pin down current behavior."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -102,7 +103,7 @@ def test_remember_prompt_strips_and_records_session(env):
     assert h[-1]["session"] == "s1"
 
 
-@pytest.mark.parametrize("cmd", ["/baton", "/baton start --from-history", "/baton end",
+@pytest.mark.parametrize("cmd", ["/baton start --from-history", "/baton end",
                                  "/baton status", "/baton auto medium", "/baton say hi", "   "])
 def test_remember_prompt_skips_management_and_empty(env, cmd):
     baton.remember_prompt(cmd, "s1")
@@ -128,6 +129,40 @@ def test_latest_request_skips_option_picks_and_slash(env):
         baton.remember_prompt(pick, "s1")
     baton.save_json(baton.HISTORY, baton.load_json(baton.HISTORY) + [{"prompt": "/clear", "session": "s1"}])
     assert baton.latest_request() == ("真正的请求", "s1")
+
+
+def test_bare_baton_is_recorded_as_a_marker_not_a_request(env):
+    baton.remember_prompt("  /baton  ", "A")
+    last = baton.load_json(baton.HISTORY)[-1]
+    assert last["baton"] is True
+    assert last["session"] == "A"
+    assert "prompt" not in last
+    assert baton.latest_request() == (None, None)
+
+
+def test_latest_request_without_marker_is_the_global_latest(env):
+    baton.remember_prompt("A 窗口的请求", "A")
+    baton.remember_prompt("B 窗口的请求", "B")
+    assert baton.latest_request() == ("B 窗口的请求", "B")
+
+
+def test_latest_request_follows_the_session_that_typed_baton(env):
+    baton.remember_prompt("A 窗口的请求", "A")
+    baton.remember_prompt("B 窗口的请求", "B")
+    baton.remember_prompt("/baton", "A")
+    assert baton.latest_request() == ("A 窗口的请求", "A")
+
+
+def test_latest_request_marker_session_without_request(env):
+    baton.remember_prompt("B 窗口的请求", "B")
+    baton.remember_prompt("/baton", "A")
+    assert baton.latest_request() == (None, None)
+
+
+def test_latest_request_marker_without_session_falls_back(env):
+    baton.remember_prompt("B 窗口的请求", "B")
+    baton.remember_prompt("/baton", None)
+    assert baton.latest_request() == ("B 窗口的请求", "B")
 
 
 def test_latest_request_empty(env):
@@ -172,6 +207,16 @@ def test_turn_flags_edits_in_protected_dirs(env):
     env.queue.append(env.result(edits=[inside_edit, outside_edit, str(protected)]))
     res = baton.turn("改", {"workdir": str(env.workdir)}, cfg)
     assert res["bad"] == [inside_edit, str(protected)]
+    assert env.runs()[0]["protected_edits"] == 2
+
+
+def test_turn_flags_protected_edits_given_as_tilde_or_relative(env):
+    protected = env.home / ".claude"
+    cfg = env.write_config(protected=["~/.claude"])
+    rel = os.path.relpath(protected / "agents.md", env.workdir)  # ../home/.claude/agents.md
+    env.queue.append(env.result(edits=["~/.claude/settings.json", rel, "notes/today.md"]))
+    res = baton.turn("改", {"workdir": str(env.workdir)}, cfg)
+    assert res["bad"] == ["~/.claude/settings.json", rel]
     assert env.runs()[0]["protected_edits"] == 2
 
 
@@ -251,13 +296,27 @@ def test_do_start_failure_does_not_open_relay(env):
 
 
 def test_do_start_success_without_session_id_does_not_open_relay(env):
-    # Current behavior: a successful first turn that reports no session id
-    # prints the reply but leaves no relay open.
+    # A successful first turn that reports no session id prints the reply but
+    # leaves no relay open (the footer says so, see the next test).
     cfg = env.write_config()
     env.queue.append(env.result(session_id=None))
     res, _ = baton.do_start("开始", cfg)
     assert res["ok"] is True
     assert baton.active_state() is None
+
+
+def test_do_start_without_session_id_says_so_in_footer(env):
+    cfg = env.write_config()
+    env.queue.append(env.result(session_id=None))
+    res, state = baton.do_start("开始", cfg)
+    out = baton.render(res, state, env.workdir)
+    assert "提示：接力没开起来：后台没返回会话号，后续消息不会转发。" in out
+
+
+def test_do_start_with_session_id_has_no_warning(env):
+    cfg = env.write_config()
+    res, state = baton.do_start("开始", cfg)
+    assert "接力没开起来" not in baton.render(res, state, env.workdir)
 
 
 def test_do_start_refuses_second_relay_without_force(env, capsys):
