@@ -262,13 +262,27 @@ def test_do_start_failure_does_not_open_relay(env):
 
 
 def test_do_start_success_without_session_id_does_not_open_relay(env):
-    # Current behavior: a successful first turn that reports no session id
-    # prints the reply but leaves no relay open.
+    # A successful first turn that reports no session id prints the reply but
+    # leaves no relay open (the footer says so, see the next test).
     cfg = env.write_config()
     env.queue.append(env.result(session_id=None))
     res, _ = baton.do_start("开始", cfg)
     assert res["ok"] is True
     assert baton.active_state() is None
+
+
+def test_do_start_without_session_id_says_so_in_footer(env):
+    cfg = env.write_config()
+    env.queue.append(env.result(session_id=None))
+    res, state = baton.do_start("开始", cfg)
+    out = baton.render(res, state, env.workdir)
+    assert "提示：接力没开起来：后台没返回会话号，后续消息不会转发。" in out
+
+
+def test_do_start_with_session_id_has_no_warning(env):
+    cfg = env.write_config()
+    res, state = baton.do_start("开始", cfg)
+    assert "接力没开起来" not in baton.render(res, state, env.workdir)
 
 
 def test_do_start_refuses_second_relay_without_force(env, capsys):

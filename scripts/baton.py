@@ -166,6 +166,8 @@ def render(res, state, workdir):
               f" · 权限 {state.get('auto', 'low')} · 改动文件 {len(res['edits'])} 个"]
     if res.get("note"):
         lines.append(f"换模型: {res['note']}")
+    if res.get("warn"):
+        lines.append(f"提示：{res['warn']}")
     for p in res["edits"][:50]:
         lines.append(f"  改动: {str(p).replace(str(workdir) + '/', '')}")
     if state.get("auto") == "medium":
@@ -186,6 +188,8 @@ def do_start(text, cfg, owner=None, auto=None, force=False):
     if res["ok"] and res.get("session_id"):
         state.update(session_id=res["session_id"], started=dt.datetime.now().isoformat(timespec="seconds"), turns=1)
         save_json(STATE, state)
+    elif res["ok"]:
+        res["warn"] = "接力没开起来：后台没返回会话号，后续消息不会转发。"
     return res, state
 
 
