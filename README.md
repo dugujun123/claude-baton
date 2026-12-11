@@ -3,6 +3,8 @@
 **主模型用不了的时候，把整个 Claude Code 会话交给后台另一个 Agent 接着干。**
 *When your main model runs out, hand the whole Claude Code session to a background agent CLI.* [English below](#english)
 
+个人项目，不是 Anthropic 官方出品。*Not an official Anthropic project.*
+
 ## 它解决什么
 
 额度用完、渠道断了，常见做法是切到别的模型继续。切过去之后，你会发现两个问题：
@@ -72,6 +74,12 @@ droid 适配器需要 `droid` 命令和它的 API Key：设好环境变量 `FACT
 ## 许可
 
 MIT
+
+## 其他作品
+
+- [claude-niang-desktop](https://github.com/dugujun123/claude-niang-desktop)：Claude 娘桌宠，待在桌面上跟着 Claude Code 干活
+- [claude-pet](https://github.com/dugujun123/claude-pet)：Claude 娘侧边宠物，待在 Claude Code 侧边
+- [claude-niang-stickers](https://github.com/dugujun123/claude-niang-stickers)：Claude 娘表情包 16 张
 
 ---
 
