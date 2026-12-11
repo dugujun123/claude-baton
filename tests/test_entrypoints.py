@@ -56,3 +56,17 @@ def test_cli_process_rejects_unknown_command(tmp_path):
     r = run("baton.py", "launch", tmp_path=tmp_path)
     assert r.returncode == 2
     assert "invalid choice" in r.stderr
+
+
+def test_start_without_droid_installed_prints_a_message_not_a_traceback(tmp_path):
+    home = tmp_path / "baton-home"
+    home.mkdir()
+    (home / "config.json").write_text(json.dumps({"adapter": "droid", "workdir": str(tmp_path)}), encoding="utf-8")
+    empty_bin = tmp_path / "bin"
+    empty_bin.mkdir()
+    env = dict(os.environ, BATON_HOME=str(home), HOME=str(tmp_path), PATH=str(empty_bin))
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "baton.py"), "start", "帮我改个文件"],
+                       capture_output=True, text=True, env=env, timeout=30)
+    assert "Traceback" not in r.stderr
+    assert r.returncode == 1
+    assert "没找到 droid 命令" in r.stdout
