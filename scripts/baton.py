@@ -85,6 +85,13 @@ def inside(path, root):
         return False
 
 
+def edit_path(p, workdir):
+    """An edit reported by the agent as an absolute path: expand ~, anchor
+    relative paths at the relay's workdir, resolve symlinks and ..."""
+    q = Path(os.path.expanduser(str(p)))
+    return (q if q.is_absolute() else workdir / q).resolve()
+
+
 def adapter(cfg):
     name = cfg["adapter"]
     sys.path.insert(0, str(ROOT / "scripts"))
@@ -133,7 +140,7 @@ def turn(text, state, cfg):
     result = ad.run(text, state.get("session_id"), workdir, state.get("auto", "low"),
                     expand(cfg["agent_prompt"]), cfg["timeout"])
     protected = [expand(p) for p in cfg["protected"]]
-    bad = [p for p in result["edits"] if any(inside(Path(p), q) or Path(p) == q for q in protected)]
+    bad = [p for p in result["edits"] if any(inside(edit_path(p, workdir), q) for q in protected)]
     entry = {
         "time": dt.datetime.now().isoformat(timespec="seconds"),
         "adapter": cfg["adapter"], "model": result.get("model"), "auto": state.get("auto", "low"),

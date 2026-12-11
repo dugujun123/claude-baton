@@ -1,5 +1,6 @@
 """Characterization tests for scripts/baton.py: they pin down current behavior."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -172,6 +173,16 @@ def test_turn_flags_edits_in_protected_dirs(env):
     env.queue.append(env.result(edits=[inside_edit, outside_edit, str(protected)]))
     res = baton.turn("改", {"workdir": str(env.workdir)}, cfg)
     assert res["bad"] == [inside_edit, str(protected)]
+    assert env.runs()[0]["protected_edits"] == 2
+
+
+def test_turn_flags_protected_edits_given_as_tilde_or_relative(env):
+    protected = env.home / ".claude"
+    cfg = env.write_config(protected=["~/.claude"])
+    rel = os.path.relpath(protected / "agents.md", env.workdir)  # ../home/.claude/agents.md
+    env.queue.append(env.result(edits=["~/.claude/settings.json", rel, "notes/today.md"]))
+    res = baton.turn("改", {"workdir": str(env.workdir)}, cfg)
+    assert res["bad"] == ["~/.claude/settings.json", rel]
     assert env.runs()[0]["protected_edits"] == 2
 
 
