@@ -90,6 +90,11 @@ class Adapter:
         except subprocess.TimeoutExpired as e:
             out = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
             err = f"timeout {timeout}s"
+        except FileNotFoundError:
+            return {"ok": False, "reply": None,
+                    "error": f"没找到 droid 命令（{self.bin}）：先安装 Factory 的 droid CLI，并确认它在 PATH 里",
+                    "session_id": session_id, "usage": {}, "seconds": time.time() - t0,
+                    "edits": [], "commands": [], "model": model}
         reply, error, sid, usage = None, None, session_id, {}
         for line in out.splitlines():
             try:

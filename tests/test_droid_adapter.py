@@ -247,3 +247,14 @@ def test_unrelated_429_does_not_fall_back(fake, error):
     res = run(droid.Adapter({"model": "m1", "fallback_model": "m2"}))
     assert len(fake.calls) == 1
     assert res["ok"] is False
+
+
+def test_missing_droid_binary_is_reported_not_raised(monkeypatch):
+    def no_binary(*a, **kw):
+        raise FileNotFoundError(2, "No such file or directory", "droid")
+    monkeypatch.setattr(droid.subprocess, "run", no_binary)
+    monkeypatch.setattr(droid.shutil, "which", lambda name: None)
+    res = run(droid.Adapter({"model": "m1"}))
+    assert res["ok"] is False
+    assert res["reply"] is None
+    assert "没找到 droid 命令" in res["error"]
