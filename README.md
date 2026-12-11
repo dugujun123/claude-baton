@@ -69,7 +69,23 @@ droid 适配器需要 `droid` 命令和它的 API Key：设好环境变量 `FACT
 ## 已测与未测
 
 - 作者自用版在 macOS、Claude 桌面客户端、droid 适配器下实测过：一篇文章从选题到成稿的完整写作流程，以及改文件、跑命令的非写作活。开源版是从自用版整理出来的，做过冒烟测试（开场、转发、`//` 旁路、其他会话不受影响、结束、改动清单）。
-- `display: block` 模式、Linux、其他适配器未测。欢迎提适配器：在 `scripts/adapters/` 下实现一个 `Adapter.run()`，接口写在 `scripts/adapters/__init__.py`。
+- 自动化测试 116 条，在 Linux 和 macOS 上都跑过，不需要 droid 和 API Key：`pip install -r requirements-dev.txt && pytest`。
+- `display: block` 模式、Linux 下的实际使用、其他适配器未测。欢迎提适配器：在 `scripts/adapters/` 下实现一个 `Adapter.run()`，接口写在 `scripts/adapters/__init__.py`。
+
+## 更新记录
+
+### 0.1.1（2026-12-11）
+
+- 同时开着多个 Claude Code 窗口时，接力绑定到输入 `/baton` 的那个窗口，不会再拿走另一个窗口刚说的话
+- 受保护目录告警认得 `~` 和相对路径
+- 开始接力时后台没返回会话号，页脚会提示接力没开起来
+- 错误信息里出现 429 不再一律换模型，只认 HTTP 状态码那种写法
+- 没装 droid 时给出明确提示，不再打出 Python 报错
+- 新增 116 条自动化测试
+
+### 0.1.0
+
+- 首个开源版本
 
 ## 许可
 
@@ -100,6 +116,10 @@ MIT
 
 **Can't relay:** images in the chat, Claude Code–only tools (MCP, page publishing, question dialogs), reading Claude Code transcripts.
 
-**Tested:** the author's own version on macOS, Claude desktop app, droid adapter (a full writing workflow plus file and command tasks); this open version is a cleaned-up extract with a smoke test. Untested: `display: block`, Linux, other adapters. Adapter contract: `scripts/adapters/__init__.py`.
+**Tested:** the author's own version on macOS, Claude desktop app, droid adapter (a full writing workflow plus file and command tasks); this open version is a cleaned-up extract with a smoke test. Untested: `display: block`, real use on Linux, other adapters.
+
+**Tests:** 116 automated tests, run on Linux and macOS, no droid or API key needed: `pip install -r requirements-dev.txt && pytest`.
+
+**0.1.1:** the relay binds to the window where you typed `/baton`, even with several windows open; protected-path warnings understand `~` and relative paths; a missing session id or a missing `droid` binary is reported in plain words; a 429 only triggers the fallback model when it reads like an HTTP status. Adapter contract: `scripts/adapters/__init__.py`.
 
 License: MIT
