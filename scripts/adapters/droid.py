@@ -9,13 +9,22 @@ Config (config.json -> "droid"):
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 
-LIMIT_WORDS = ("rate limit", "usage limit", "limit reached", "quota", "exhausted", "429")
+LIMIT_WORDS = ("rate limit", "usage limit", "limit reached", "quota", "exhausted")
+# 429 only counts as a usage limit when it reads like an HTTP status, so a
+# line number or a file count containing 429 does not switch models.
+LIMIT_429 = re.compile(r"(?:http|status|code|error)\D{0,8}429(?!\d)|(?<!\d)429\s+too many requests", re.I)
 EDIT_TOOLS = {"Create", "Edit", "MultiEdit", "Write"}
+
+
+def hit_limit(error):
+    e = (error or "").lower()
+    return any(w in e for w in LIMIT_WORDS) or bool(LIMIT_429.search(e))
 
 
 class Adapter:
@@ -108,7 +117,7 @@ class Adapter:
         model = self.cfg.get("model") or "claude-opus-5-5"
         res = self._once(text, session_id, workdir, auto, prompt_file, timeout, model)
         fb = self.cfg.get("fallback_model")
-        if not res["ok"] and fb and fb != model and any(w in (res["error"] or "").lower() for w in LIMIT_WORDS):
+        if not res["ok"] and fb and fb != model and hit_limit(res["error"]):
             res = self._once(text, session_id, workdir, auto, prompt_file, timeout, fb)
             res["note"] = f"{model} 撞上用量上限，这一轮换成 {fb}"
         return res
