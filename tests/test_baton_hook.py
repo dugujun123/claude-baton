@@ -75,6 +75,19 @@ def test_no_suggestion_while_another_session_holds_the_relay(env, monkeypatch, c
     assert history()[-1]["prompt"] == "别的会话的消息"
 
 
+def test_baton_typed_in_one_window_binds_the_relay_to_it(env, monkeypatch, capsys):
+    env.write_config()
+    run_hook(monkeypatch, capsys, {"prompt": "A 窗口：整理 README", "session_id": "A"})
+    run_hook(monkeypatch, capsys, {"prompt": "B 窗口：改个配置", "session_id": "B"})
+    run_hook(monkeypatch, capsys, {"prompt": "/baton", "session_id": "A"})
+    monkeypatch.setattr(sys, "argv", ["baton.py", "start", "--from-history"])
+    with pytest.raises(SystemExit) as e:
+        baton.main()
+    assert e.value.code == 0
+    assert env.calls[0]["text"] == "A 窗口：整理 README"
+    assert baton.active_state()["owner"] == "A"
+
+
 def test_invalid_stdin_is_treated_as_empty_prompt(env, monkeypatch, capsys):
     env.write_config()
     assert run_hook(monkeypatch, capsys, "not json") is None

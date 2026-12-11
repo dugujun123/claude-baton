@@ -109,19 +109,33 @@ def active_state():
 
 def remember_prompt(prompt, session=None):
     text = prompt.strip()
+    marker = False
     if text.startswith("/baton"):
         text = text[len("/baton"):].strip()
         if text.split(" ", 1)[0] in ("start", "end", "status", "auto", "say"):
             return
-    if not text:
+        marker = not text  # a bare /baton: remember which session asked for the relay
+    if not text and not marker:
         return
+    item = {"time": dt.datetime.now().isoformat(timespec="seconds"), "session": session}
+    if marker:
+        item["baton"] = True
+    else:
+        item["prompt"] = text
     h = load_json(HISTORY, []) or []
-    h.append({"time": dt.datetime.now().isoformat(timespec="seconds"), "session": session, "prompt": text})
+    h.append(item)
     save_json(HISTORY, h[-10:])
 
 
 def latest_request():
-    for item in reversed(load_json(HISTORY, []) or []):
+    """The user's latest real request. If the newest history entry is a bare
+    /baton, only that session's requests count, so a second open window cannot
+    hand its message (and its session) to the relay."""
+    h = load_json(HISTORY, []) or []
+    owner = h[-1].get("session") if h and h[-1].get("baton") else None
+    for item in reversed(h):
+        if item.get("baton") or (owner is not None and item.get("session") != owner):
+            continue
         p = (item.get("prompt") or "").strip()
         if p and not OPTION_PICK.match(p) and not p.startswith("/"):
             return p, item.get("session")

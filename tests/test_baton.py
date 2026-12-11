@@ -103,7 +103,7 @@ def test_remember_prompt_strips_and_records_session(env):
     assert h[-1]["session"] == "s1"
 
 
-@pytest.mark.parametrize("cmd", ["/baton", "/baton start --from-history", "/baton end",
+@pytest.mark.parametrize("cmd", ["/baton start --from-history", "/baton end",
                                  "/baton status", "/baton auto medium", "/baton say hi", "   "])
 def test_remember_prompt_skips_management_and_empty(env, cmd):
     baton.remember_prompt(cmd, "s1")
@@ -129,6 +129,40 @@ def test_latest_request_skips_option_picks_and_slash(env):
         baton.remember_prompt(pick, "s1")
     baton.save_json(baton.HISTORY, baton.load_json(baton.HISTORY) + [{"prompt": "/clear", "session": "s1"}])
     assert baton.latest_request() == ("真正的请求", "s1")
+
+
+def test_bare_baton_is_recorded_as_a_marker_not_a_request(env):
+    baton.remember_prompt("  /baton  ", "A")
+    last = baton.load_json(baton.HISTORY)[-1]
+    assert last["baton"] is True
+    assert last["session"] == "A"
+    assert "prompt" not in last
+    assert baton.latest_request() == (None, None)
+
+
+def test_latest_request_without_marker_is_the_global_latest(env):
+    baton.remember_prompt("A 窗口的请求", "A")
+    baton.remember_prompt("B 窗口的请求", "B")
+    assert baton.latest_request() == ("B 窗口的请求", "B")
+
+
+def test_latest_request_follows_the_session_that_typed_baton(env):
+    baton.remember_prompt("A 窗口的请求", "A")
+    baton.remember_prompt("B 窗口的请求", "B")
+    baton.remember_prompt("/baton", "A")
+    assert baton.latest_request() == ("A 窗口的请求", "A")
+
+
+def test_latest_request_marker_session_without_request(env):
+    baton.remember_prompt("B 窗口的请求", "B")
+    baton.remember_prompt("/baton", "A")
+    assert baton.latest_request() == (None, None)
+
+
+def test_latest_request_marker_without_session_falls_back(env):
+    baton.remember_prompt("B 窗口的请求", "B")
+    baton.remember_prompt("/baton", None)
+    assert baton.latest_request() == ("B 窗口的请求", "B")
 
 
 def test_latest_request_empty(env):
