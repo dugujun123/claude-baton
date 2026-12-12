@@ -12,5 +12,13 @@
     "fallback_model": "",
     "auto": "low",
     "api_key_cmd": ""
+  },
+  "claude": {
+    "base_url": "https://api.deepseek.com/anthropic",
+    "model": "deepseek-chat",
+    "haiku_model": "",
+    "auto": "low",
+    "api_key": "",
+    "api_key_cmd": ""
   }
 }

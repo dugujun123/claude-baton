@@ -32,6 +32,24 @@ class Adapter:
         self.cfg = cfg
         self.bin = shutil.which("droid") or "droid"
 
+    def checks(self):
+        """Rows for `baton.py doctor`: (ok, message)."""
+        found = shutil.which("droid")
+        rows = [(True, f"后台命令 droid：{found}") if found else
+                (False, "没找到 droid 命令：先安装 Factory 的 droid CLI（见 Factory 官方文档），并确认它在 PATH 里")]
+        cmd = self.cfg.get("api_key_cmd")
+        if cmd:
+            try:
+                key = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=30).stdout.strip()
+            except (OSError, subprocess.SubprocessError):
+                key = ""
+            rows.append((True, "api_key_cmd 能取到 Key") if key else (False, "api_key_cmd 的输出是空的"))
+        elif os.environ.get("FACTORY_API_KEY"):
+            rows.append((True, "环境变量 FACTORY_API_KEY 已设"))
+        else:
+            rows.append((False, "没有 Key：设好环境变量 FACTORY_API_KEY，或在配置里写 droid.api_key_cmd"))
+        return rows
+
     def _env(self):
         env = dict(os.environ)
         cmd = self.cfg.get("api_key_cmd")

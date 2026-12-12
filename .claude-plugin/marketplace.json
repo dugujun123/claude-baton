@@ -1,0 +1,12 @@
+{
+  "name": "claude-baton",
+  "description": "Hand a whole Claude Code session to a background agent CLI (Factory droid, or Claude Code on any Anthropic-compatible API) when your main model runs out.",
+  "owner": { "name": "独孤菌" },
+  "plugins": [
+    {
+      "name": "claude-baton",
+      "source": "./",
+      "description": "主模型用不了时，把整个 Claude Code 会话交给后台 Agent 命令行接着干。钩子原样转发每条消息，你的规则一起带过去。"
+    }
+  ]
+}

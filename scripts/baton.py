@@ -12,6 +12,7 @@ are not lost when the model changes.
   baton.py say "text"                                 send one message by hand
   baton.py auto low|medium                            change the permission level
   baton.py status | end                               show / close the relay
+  baton.py doctor                                     check the setup, one line per item
 """
 import argparse
 import datetime as dt
@@ -42,6 +43,7 @@ DEFAULTS = {
     "timeout": 840,
     "droid": {"model": "claude-opus-5-5", "fallback_model": "", "auto": "low"},
 }
+BATON_CMD = re.compile(r"^/(?:claude-baton:)?baton(?=\s|$)")  # plugin skills may be namespaced
 OPTION_PICK = re.compile(r"^\s*(选)?\s*(第)?\s*[1-3一二三]\s*(个|项|号)?\s*[。.!！]?\s*$")
 
 
@@ -64,7 +66,9 @@ def save_json(p, obj):
 
 def config():
     c = json.loads(json.dumps(DEFAULTS))
-    user = load_json(CONFIG, {}) or {}
+    user = load_json(CONFIG, {})
+    if not isinstance(user, dict):
+        user = {}
     for k, v in user.items():
         if isinstance(v, dict) and isinstance(c.get(k), dict):
             c[k].update(v)
@@ -110,9 +114,10 @@ def active_state():
 def remember_prompt(prompt, session=None):
     text = prompt.strip()
     marker = False
-    if text.startswith("/baton"):
-        text = text[len("/baton"):].strip()
-        if text.split(" ", 1)[0] in ("start", "end", "status", "auto", "say"):
+    m = BATON_CMD.match(text)
+    if m:
+        text = text[m.end():].strip()
+        if text.split(" ", 1)[0] in ("start", "end", "status", "auto", "say", "doctor"):
             return
         marker = not text  # a bare /baton: remember which session asked for the relay
     if not text and not marker:
@@ -179,7 +184,7 @@ def render(res, state, workdir):
               f"baton: {'成功' if res['ok'] else '失败'} · {res.get('model')} · {res.get('seconds') or 0:.0f}s"
               f" · 权限 {state.get('auto', 'low')} · 改动文件 {len(res['edits'])} 个"]
     if res.get("note"):
-        lines.append(f"换模型: {res['note']}")
+        lines.append(f"说明：{res['note']}")
     if res.get("warn"):
         lines.append(f"提示：{res['warn']}")
     for p in res["edits"][:50]:
@@ -227,15 +232,59 @@ def do_end():
     return f"接力已结束，共 {state.get('turns')} 轮。"
 
 
+def doctor():
+    """Print one line per check and return the number of problems."""
+    rows = []
+    v = sys.version_info
+    rows.append((True, f"Python {v.major}.{v.minor}") if v >= (3, 9) else
+                (False, f"Python {v.major}.{v.minor} 太旧，需要 3.9 以上"))
+    if not CONFIG.exists():
+        rows.append((True, f"没有配置文件 {CONFIG}，用默认值"))
+    elif isinstance(load_json(CONFIG), dict):
+        rows.append((True, f"配置文件能解析：{CONFIG}"))
+    else:
+        rows.append((False, f"配置文件解析不了（不是合法的 JSON 对象）：{CONFIG}，现在用的是默认值"))
+    cfg = config()
+    name = cfg["adapter"]
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        mod = importlib.import_module(f"adapters.{name}")
+    except ImportError:
+        mod = None
+        rows.append((False, f"没有名为 {name} 的适配器（scripts/adapters/{name}.py）"))
+    if mod:
+        rows.append((True, f"后台适配器：{name}"))
+        ad = mod.Adapter(cfg.get(name, {}))
+        rows += ad.checks() if hasattr(ad, "checks") else []
+    if cfg["workdir"] and not expand(cfg["workdir"]).is_dir():
+        rows.append((False, f"配置里的 workdir 不存在：{cfg['workdir']}"))
+    prompt = expand(cfg["agent_prompt"])
+    rows.append((True, f"agent_prompt 文件在：{prompt}") if prompt.is_file() else
+                (False, f"agent_prompt 文件不存在：{prompt}（把模板复制过去，或从配置里删掉这一项用自带模板）"))
+    s = active_state()
+    if s:
+        rows.append((False, f"有一个没结束的接力（会话 {s.get('session_id')}，开始于 {s.get('started')}，"
+                            f"共 {s.get('turns')} 轮）。确定不用了就运行 baton.py end"))
+    else:
+        rows.append((True, "没有残留的接力"))
+    for ok, msg in rows:
+        print(f"[{'正常' if ok else '问题'}] {msg}")
+    bad = sum(1 for ok, _ in rows if not ok)
+    print(f"有 {bad} 项问题。" if bad else "全部正常。")
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser(description="baton：把整个会话交给后台 Agent 接力")
-    ap.add_argument("cmd", choices=["start", "say", "status", "end", "auto"])
+    ap.add_argument("cmd", choices=["start", "say", "status", "end", "auto", "doctor"])
     ap.add_argument("text", nargs="?")
     ap.add_argument("-f", "--file")
     ap.add_argument("--from-history", action="store_true")
     ap.add_argument("--auto", choices=["low", "medium"])
     ap.add_argument("--force", action="store_true")
     a = ap.parse_args()
+    if a.cmd == "doctor":
+        sys.exit(1 if doctor() else 0)
     cfg = config()
 
     if a.cmd == "status":

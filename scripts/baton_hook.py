@@ -5,13 +5,16 @@ Relay open in this session: forward the prompt verbatim to the background
 agent and hand its reply back, so the front model never rewrites either side.
   - an end word (config "end_words") closes the relay
   - a prompt starting with // stays with the front model
+  - /baton commands (status, doctor, ...) stay with the front model
   - messages the client injects itself (task notifications, cross-session
     notes, interrupts) are ignored
 No relay: remember the prompt so `baton.py start --from-history` uses the
 user's own words; if "suggest_cmd" exits 0, remind the front model to offer
 the relay before doing any work.
+The background agent's own session (BATON_CHILD=1) is ignored entirely.
 """
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -35,6 +38,8 @@ def context(text):
 
 
 def main():
+    if os.environ.get("BATON_CHILD") == "1":
+        return  # the background agent's own session: never remember or relay its prompts
     try:
         data = json.load(sys.stdin)
     except Exception:
@@ -59,6 +64,9 @@ def main():
         return
     if text in cfg["end_words"] or text in ("/baton end",):
         context(f"【baton】{baton.do_end()} 用一句话告诉用户，之后的消息不再转发。")
+        return
+    if text.startswith(("/baton", "/claude-baton:")):
+        context("【baton】这条是 /baton 命令，是对你说的，不转发给后台。按 baton skill 处理即可，接力仍在进行。")
         return
 
     try:

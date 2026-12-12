@@ -64,6 +64,12 @@ def test_config_invalid_file_falls_back_to_defaults(env):
     assert baton.config()["adapter"] == "droid"
 
 
+def test_config_non_object_json_falls_back_to_defaults(env):
+    env.conf.mkdir(parents=True)
+    baton.CONFIG.write_text("[1, 2]", encoding="utf-8")
+    assert baton.config()["adapter"] == "droid"
+
+
 # ---------- adapter loading ----------
 
 def test_adapter_loads_by_name(env):
@@ -104,7 +110,8 @@ def test_remember_prompt_strips_and_records_session(env):
 
 
 @pytest.mark.parametrize("cmd", ["/baton start --from-history", "/baton end",
-                                 "/baton status", "/baton auto medium", "/baton say hi", "   "])
+                                 "/baton status", "/baton auto medium", "/baton say hi", "/baton doctor",
+                                 "/claude-baton:baton end", "   "])
 def test_remember_prompt_skips_management_and_empty(env, cmd):
     baton.remember_prompt(cmd, "s1")
     assert baton.load_json(baton.HISTORY) is None
@@ -113,6 +120,16 @@ def test_remember_prompt_skips_management_and_empty(env, cmd):
 def test_remember_prompt_keeps_text_after_baton_prefix(env):
     baton.remember_prompt("/baton 把第三节重写", "s1")
     assert baton.load_json(baton.HISTORY)[-1]["prompt"] == "把第三节重写"
+
+
+def test_namespaced_plugin_command_is_a_marker(env):
+    baton.remember_prompt("/claude-baton:baton", "A")
+    assert baton.load_json(baton.HISTORY)[-1]["baton"] is True
+
+
+def test_other_slash_commands_starting_with_baton_are_not_markers(env):
+    baton.remember_prompt("/batonx", "A")
+    assert "baton" not in baton.load_json(baton.HISTORY)[-1]
 
 
 def test_remember_prompt_keeps_last_ten(env):
@@ -256,7 +273,7 @@ def test_render_caps_edits_and_commands(env):
 def test_render_note_and_protected_warning(env):
     res = env.result(note="换成 m2", bad=["/home/x/.claude/a"])
     out = baton.render(res, {}, env.workdir)
-    assert "换模型: 换成 m2" in out
+    assert "说明：换成 m2" in out
     assert "警告：后台 Agent 改了受保护目录里的文件，请核对：" in out
     assert "  /home/x/.claude/a" in out
 

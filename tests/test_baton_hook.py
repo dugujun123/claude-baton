@@ -120,6 +120,26 @@ def test_double_slash_stays_with_front_model(env, monkeypatch, capsys):
     assert baton.active_state() is not None
 
 
+@pytest.mark.parametrize("cmd", ["/baton doctor", "/baton status", "/claude-baton:baton status"])
+def test_baton_commands_stay_with_front_model(env, monkeypatch, capsys, cmd):
+    env.write_config()
+    env.write_state(owner=OWNER)
+    out = run_hook(monkeypatch, capsys, {"prompt": cmd, "session_id": OWNER})
+    assert "不转发" in context_of(out)
+    assert env.calls == []
+    assert baton.active_state() is not None
+
+
+def test_background_child_is_ignored(env, monkeypatch, capsys):
+    env.write_config()
+    env.write_state(owner=OWNER)
+    monkeypatch.setenv("BATON_CHILD", "1")
+    out = run_hook(monkeypatch, capsys, {"prompt": "后台自己的消息", "session_id": OWNER})
+    assert out is None
+    assert env.calls == []
+    assert history() == []
+
+
 @pytest.mark.parametrize("word", ["结束接力", "end relay", " end relay ", "/baton end"])
 def test_end_words_close_the_relay(env, monkeypatch, capsys, word):
     env.write_config()
