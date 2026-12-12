@@ -69,7 +69,7 @@ droid 适配器需要 `droid` 命令和它的 API Key：设好环境变量 `FACT
 ## 已测与未测
 
 - 作者自用版在 macOS、Claude 桌面客户端、droid 适配器下实测过：一篇文章从选题到成稿的完整写作流程，以及改文件、跑命令的非写作活。开源版是从自用版整理出来的，做过冒烟测试（开场、转发、`//` 旁路、其他会话不受影响、结束、改动清单）。
-- 自动化测试 116 条，在 Linux 和 macOS 上都跑过，不需要 droid 和 API Key：`pip install -r requirements-dev.txt && pytest`。
+- 自动化测试 116 条，在 Linux 和 macOS 上都跑过，不需要 droid 和 API Key：`pip install -r requirements-dev.txt && pytest`。推到 main 和每个 PR 都由 GitHub Actions 在 Linux、macOS 的 Python 3.9 和 3.13 上跑一遍。
 - `display: block` 模式、Linux 下的实际使用、其他适配器未测。欢迎提适配器：在 `scripts/adapters/` 下实现一个 `Adapter.run()`，接口写在 `scripts/adapters/__init__.py`。
 
 ## 更新记录
@@ -118,7 +118,7 @@ MIT
 
 **Tested:** the author's own version on macOS, Claude desktop app, droid adapter (a full writing workflow plus file and command tasks); this open version is a cleaned-up extract with a smoke test. Untested: `display: block`, real use on Linux, other adapters.
 
-**Tests:** 116 automated tests, run on Linux and macOS, no droid or API key needed: `pip install -r requirements-dev.txt && pytest`.
+**Tests:** 116 automated tests, run on Linux and macOS, no droid or API key needed: `pip install -r requirements-dev.txt && pytest`. GitHub Actions runs them on Linux and macOS with Python 3.9 and 3.13 for every push to main and every PR.
 
 **0.1.1:** the relay binds to the window where you typed `/baton`, even with several windows open; protected-path warnings understand `~` and relative paths; a missing session id or a missing `droid` binary is reported in plain words; a 429 only triggers the fallback model when it reads like an HTTP status. Adapter contract: `scripts/adapters/__init__.py`.
 
